@@ -96,3 +96,7 @@ Everything is in [`source`](source), with a script to build it yourself. The bui
 Free and open source under the [MIT license](LICENSE): use it, change it, build it into anything you like.
 Built with the SDK of VISE by letilav0 ([MIT](THIRD-PARTY.md)).
 Not affiliated with Rockstar Games, VODKA, larp-more-better, VISE or NVIDIA.
+
+## Tequila 0.7.1 (experimental)
+
+Install VISE for your Tequila mode first. Copy `faster-startup.asi` and `faster-startup.ini` from the package's `plugins` directory into the VISE plugin directory (not directly into Tequila's generic mod loader). Do not install either early DLL on Tequila. Classic and Native use the same conservative mode: account-screen and device-ready hooks only, with the original build and signature checks. Renderer, shader, camera and timing patches are disabled pending runtime validation. Check vise.log for the Tequila compatibility message. No runtime benchmark or compatibility test has been performed yet.

@@ -438,7 +438,7 @@ void VISE_CALL on_tick(void*, double dt)
     }
     ran += dt + 0.000001;
     if (g_copy && ran > 20) let_go();
-    if (!told && ran > 1 && !g_loading()) told = (tell_early_part(), true);
+    if (!told && ran > 1 && (!g_loading || !g_loading())) told = (tell_early_part(), true);
     if (g_over && (g_hand_over_on || g_search_on)) { // no longer needed: the game's own functions again
         char s[160]; std::snprintf(s, sizeof s, "%u naps shortened, %u quick searches%s", g_blinks.load(), g_searches.load(), g_check ? (g_search_wrong ? ", SOME DIFFERENT" : ", all the same") : ""); say(s);
         if (g_hand_over_on) g_host.unregister_hook(g_hand_over_hook);
@@ -472,6 +472,23 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (std::string_view(im.build.data, static_cast<std::size_t>(im.build.len)) != "1.0.2.1") return VISE_ERR_NOT_SUPPORTED;
     g_base = im.base_address;
     g_host = api;
+    wchar_t exe[MAX_PATH]{};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    const wchar_t* name = wcsrchr(exe, L'\\');
+    const bool tequila = name && _wcsicmp(name + 1, L"tequila.exe") == 0;
+    if (tequila) {
+        // The native renderer may replace graphics and I/O paths. Keep only
+        // game-side hooks until those paths have been validated on both modes.
+        MEMORY_BASIC_INFORMATION region{};
+        if (!g_base || !VirtualQuery(reinterpret_cast<void*>(g_base + kPlayer), &region, sizeof region)
+            || region.State != MEM_COMMIT || (region.Protect & (PAGE_NOACCESS | PAGE_GUARD))
+            || region.AllocationBase != reinterpret_cast<void*>(g_base)
+            || std::memcmp(reinterpret_cast<const void*>(g_base + kPlayer), kPlayerStart, sizeof kPlayerStart) != 0) {
+            say("Tequila: unsupported target image; no patches installed");
+            return VISE_ERR_NOT_SUPPORTED;
+        }
+        say("Tequila: conservative compatibility mode");
+    }
     wchar_t ini[600]{}; // faster-startup.ini, beside this file
     HMODULE me = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<const wchar_t*>(&say), &me);
@@ -481,11 +498,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_check = on(L"verify", 0);
     // 4 first: the game starts reading soon
     g_same = reinterpret_cast<Same>(GetProcAddress(GetModuleHandleW(L"kernelbase.dll"), "CompareObjectHandles"));
-    if (on(L"shaders_from_memory", 1) && g_same) {
+    if (!tequila && on(L"shaders_from_memory", 1) && g_same) {
         g_read = reinterpret_cast<Read>(*reinterpret_cast<void**>(g_base + kReadFile));
         if (g_read) take_slot(kReadFile, reinterpret_cast<void*>(&on_read));
     }
-    if (on(L"short_naps", 1)) {
+    if (!tequila && on(L"short_naps", 1)) {
         LARGE_INTEGER f;
         QueryPerformanceFrequency(&f);
         g_blink = static_cast<std::uint64_t>(f.QuadPart) / 40000;
@@ -498,12 +515,12 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         else say("the account screen stays");
         if (api.register_hook(kReady, &on_ready, &g_ready, &g_ready_hook, kReadyStart) != VISE_OK) say("waiting for a device as always");
     }
-    g_hand_over_on = api.register_hook(kHandOver, &on_hand_over, &g_hand_over, &g_hand_over_hook, kHandOverStart) == VISE_OK;
+    g_hand_over_on = !tequila && api.register_hook(kHandOver, &on_hand_over, &g_hand_over, &g_hand_over_hook, kHandOverStart) == VISE_OK;
     if (!g_hand_over_on) say("the loading picture is drawn as always");
-    g_search_on = on(L"quick_search", 1) && api.register_hook(kSearch, &on_search, &g_search, &g_search_hook, kSearchStart) == VISE_OK;
-    g_loading = reinterpret_cast<Yes*>(g_base + kLoading);
-    g_waits = on(L"skip_waits", 1);
-    if (on(L"skip_camera_flight", 1) && (api.register_hook(kScenes, &on_scenes, &g_scenes, &g_scenes_hook) != VISE_OK || api.register_hook(kCreate, &on_create, &g_create, &g_create_hook) != VISE_OK)) say("the camera flight stays");
+    g_search_on = !tequila && on(L"quick_search", 1) && api.register_hook(kSearch, &on_search, &g_search, &g_search_hook, kSearchStart) == VISE_OK;
+    g_loading = tequila ? nullptr : reinterpret_cast<Yes*>(g_base + kLoading);
+    g_waits = !tequila && on(L"skip_waits", 1);
+    if (!tequila && on(L"skip_camera_flight", 1) && (api.register_hook(kScenes, &on_scenes, &g_scenes, &g_scenes_hook) != VISE_OK || api.register_hook(kCreate, &on_create, &g_create, &g_create_hook) != VISE_OK)) say("the camera flight stays");
     say("ready");
     vise_handle_t tick{};
     return api.register_tick(&on_tick, nullptr, &tick);
