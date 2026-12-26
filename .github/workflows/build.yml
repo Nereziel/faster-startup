@@ -1,0 +1,39 @@
+name: Build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: letilav0/VISE
+          ref: v0.9.0
+          path: vise-sdk
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build plugins
+        shell: cmd
+        run: |
+          set "VISE=%GITHUB_WORKSPACE%\vise-sdk"
+          call source\build.cmd
+      - name: Package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force package/plugins,package/bin/plugins,package/mods | Out-Null
+          Copy-Item faster-startup.asi,source/faster-startup.ini package/plugins/
+          Copy-Item faster-startup.asi,source/faster-startup.ini package/bin/plugins/
+          Copy-Item faster-startup-early.dll package/mods/
+          Copy-Item faster-startup-early.dll package/mods/xinput1_1.dll
+          Compress-Archive -Path package/* -DestinationPath Faster-Startup.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Faster-Startup
+          path: Faster-Startup.zip
