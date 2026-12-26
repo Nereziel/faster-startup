@@ -100,3 +100,7 @@ Not affiliated with Rockstar Games, VODKA, larp-more-better, VISE or NVIDIA.
 ## Tequila 0.7.1 (experimental)
 
 Install VISE for your Tequila mode first. Copy `faster-startup.asi` and `faster-startup.ini` from the package's `plugins` directory into the VISE plugin directory (not directly into Tequila's generic mod loader). Do not install either early DLL on Tequila. Classic and Native use the same conservative mode: account-screen and device-ready hooks only, with the original build and signature checks. Renderer, shader, camera and timing patches are disabled pending runtime validation. Check vise.log for the Tequila compatibility message. No runtime benchmark or compatibility test has been performed yet.
+
+## Darner (experimental)
+
+Install the ASI and INI in the VISE plugin directory; do not install the early DLL. Darner already supports `DARNER_SKIP_BINK=1` and `DARNER_SKIP_START=1` in `%LOCALAPPDATA%\\darner\\darner-settings.txt`. The plugin does not duplicate those features. Set `darner_quick_search=1` in the plugin INI to test the signature-checked game-side search optimization. Off by default; no runtime validation yet. Renderer, camera, timing and shader patches remain disabled.
